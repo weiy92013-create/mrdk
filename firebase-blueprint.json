@@ -1,0 +1,70 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and total stars",
+      "type": "object",
+      "properties": {
+        "totalStars": { "type": "number" },
+        "email": { "type": "string" }
+      },
+      "required": ["totalStars"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Daily task definition",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "targetMinutes": { "type": "number" },
+        "spentSeconds": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "stars": { "type": "number" },
+        "category": { "type": "string" },
+        "priority": { "type": "string", "enum": ["high", "medium", "low"] },
+        "lastResetDate": { "type": "string" }
+      },
+      "required": ["name", "targetMinutes", "spentSeconds", "completed", "stars", "category", "priority"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "Redeemable reward",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "costStars": { "type": "number" },
+        "icon": { "type": "string" }
+      },
+      "required": ["name", "costStars", "icon"]
+    },
+    "DailyStat": {
+      "title": "DailyStat",
+      "description": "Historical daily statistics",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "totalSeconds": { "type": "number" },
+        "tasksCompleted": { "type": "number" }
+      },
+      "required": ["date", "totalSeconds", "tasksCompleted"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "User's tasks"
+    },
+    "/users/{userId}/rewards/{rewardId}": {
+      "schema": "Reward",
+      "description": "User's rewards"
+    },
+    "/users/{userId}/stats/{statId}": {
+      "schema": "DailyStat",
+      "description": "User's daily statistics"
+    }
+  }
+}

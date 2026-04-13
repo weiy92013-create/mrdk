@@ -1,0 +1,134 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId}
+// Fields:
+//   - totalStars: number (required) - Total stars collected
+//   - email: string (optional) - User email
+//
+// Collection: users/{userId}/tasks
+// Document ID: {taskId}
+// Fields:
+//   - name: string (required) - Task name
+//   - targetMinutes: number (required) - Target time
+//   - spentSeconds: number (required) - Time spent today
+//   - completed: boolean (required) - Completion status
+//   - stars: number (required) - Reward stars
+//   - category: string (required) - Task category
+//   - priority: string (required, enum: high, medium, low) - Priority level
+//   - lastResetDate: string (optional) - Last date this task was reset
+//
+// Collection: users/{userId}/rewards
+// Document ID: {rewardId}
+// Fields:
+//   - name: string (required) - Reward name
+//   - costStars: number (required) - Cost in stars
+//   - icon: string (required) - Reward icon
+//
+// Collection: users/{userId}/stats
+// Document ID: {statId}
+// Fields:
+//   - date: string (required) - Date YYYY-MM-DD
+//   - totalSeconds: number (required) - Total time spent that day
+//   - tasksCompleted: number (required) - Number of tasks completed
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "weiy92013@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['totalStars', 'email', 'role']) &&
+             data.totalStars is number && data.totalStars >= 0;
+    }
+
+    function isValidTask(data) {
+      return hasOnlyAllowedFields(['name', 'targetMinutes', 'spentSeconds', 'completed', 'stars', 'category', 'priority', 'lastResetDate']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.targetMinutes is number && data.targetMinutes > 0 &&
+             data.spentSeconds is number && data.spentSeconds >= 0 &&
+             data.completed is bool &&
+             data.stars is number && data.stars >= 0 &&
+             data.category is string &&
+             data.priority in ['high', 'medium', 'low'];
+    }
+
+    function isValidReward(data) {
+      return hasOnlyAllowedFields(['name', 'costStars', 'icon']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.costStars is number && data.costStars >= 0 &&
+             data.icon is string;
+    }
+
+    function isValidStat(data) {
+      return hasOnlyAllowedFields(['date', 'totalSeconds', 'tasksCompleted']) &&
+             data.date is string && data.date.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
+             data.totalSeconds is number && data.totalSeconds >= 0 &&
+             data.tasksCompleted is number && data.tasksCompleted >= 0;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data)) || isAdmin();
+
+      match /tasks/{taskId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidTask(request.resource.data);
+        allow update: if isOwner(userId) && isValidTask(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /rewards/{rewardId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidReward(request.resource.data);
+        allow update: if isOwner(userId) && isValidReward(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /stats/{statId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidStat(request.resource.data);
+        allow update: if isOwner(userId) && isValidStat(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
